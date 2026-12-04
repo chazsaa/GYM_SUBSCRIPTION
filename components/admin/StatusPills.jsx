@@ -1,6 +1,5 @@
-import React from 'react';
-import { Pill } from './ui';
 import { MEMBER_STATUS, PAYMENT_STATUS, activeLabel } from '../../lib/admin';
+import { Pill } from './ui';
 
 // Membership status. A running membership that ends within 7 days shows as
 // "Expiring soon" instead of "Active".

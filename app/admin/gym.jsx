@@ -1,12 +1,12 @@
-import React, { useCallback, useState } from 'react';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { View, Text, StyleSheet } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { Page, Card, Field, Btn, Banner, Loading, Pill, DetailRow, useIsWide } from '../../components/admin/ui';
-import { supabase } from '../../lib/supabase';
-import { rpc } from '../../lib/admin';
+import { useCallback, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { Banner, Btn, Card, DetailRow, Field, Loading, Page, Pill, useIsWide } from '../../components/admin/ui';
 import { formatDateTime } from '../../context/SubscriptionContext';
+import { rpc } from '../../lib/admin';
+import { supabase } from '../../lib/supabase';
 import { ADMIN } from '../../theme/adminTheme';
 
 const KEYS = ['gym_name', 'address', 'phone', 'email', 'hours_weekdays', 'hours_weekends', 'capacity', 'announcement'];
@@ -220,7 +220,7 @@ export default function Gym() {
         <View style={styles.colSide}>
           <Card title="Payment settings" right={<Pill label={live ? 'Live' : 'Test mode'} tone={live ? 'success' : 'warning'} />}>
             <DetailRow label="Cash at the gym">Approved by an admin</DetailRow>
-            <DetailRow label="GCash, Maya and Card">{live ? 'Paid through the payment gateway' : 'Simulated, no real money'}</DetailRow>
+            <DetailRow label="GCash and Maya">{live ? 'Paid through the payment gateway' : 'Simulated, no real money'}</DetailRow>
             <Text style={styles.help}>
               {live
                 ? 'Online payments are confirmed by the payment gateway.'

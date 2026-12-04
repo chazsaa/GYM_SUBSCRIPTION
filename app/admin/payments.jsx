@@ -1,26 +1,26 @@
-import React, { useCallback, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { PaymentPill } from '../../components/admin/StatusPills';
 import {
-  Page,
-  Card,
-  Grid,
-  SearchInput,
-  Chips,
-  DataTable,
-  Pager,
-  Btn,
   Banner,
-  Dialog,
+  Btn,
+  Card,
+  Chips,
   ConfirmModal,
+  DataTable,
   DetailRow,
+  Dialog,
   EmptyState,
+  Grid,
+  Page,
+  Pager,
+  SearchInput,
   useDebounced,
 } from '../../components/admin/ui';
-import { PaymentPill } from '../../components/admin/StatusPills';
 import { formatDateTime } from '../../context/SubscriptionContext';
 import { formatPeso } from '../../data/subscriptionPlans';
-import { rpc, METHOD_LABELS, KIND_LABELS } from '../../lib/admin';
+import { KIND_LABELS, METHOD_LABELS, rpc } from '../../lib/admin';
 import { ADMIN } from '../../theme/adminTheme';
 
 const PAGE_SIZE = 25;
@@ -36,7 +36,6 @@ const METHOD_FILTERS = [
   { key: 'gym', label: 'Cash' },
   { key: 'gcash', label: 'GCash' },
   { key: 'maya', label: 'Maya' },
-  { key: 'card', label: 'Card' },
 ];
 
 export default function Payments() {

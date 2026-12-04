@@ -4,6 +4,7 @@ import { usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
 import {
+  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -202,10 +203,12 @@ export default function AdminShell({ children }) {
 
         <View style={styles.topBar}>
           <Pressable
-            onPress={() => setMenuOpen(true)}
+            onPress={() => setMenuOpen((open) => !open)}
             accessibilityRole="button"
-            accessibilityLabel="Open menu"
-            hitSlop={8}
+            accessibilityLabel={menuOpen ? 'Close menu' : 'Open menu'}
+            accessibilityState={{ expanded: menuOpen }}
+            hitSlop={10}
+            android_ripple={{ color: 'rgba(255,255,255,0.18)', borderless: true }}
             style={styles.menuBtn}
           >
             <MaterialCommunityIcons
@@ -226,8 +229,14 @@ export default function AdminShell({ children }) {
 
         <View style={styles.main}>{children}</View>
 
-        {menuOpen && (
-          <View style={styles.drawerLayer}>
+        <Modal
+          visible={menuOpen}
+          transparent
+          animationType="fade"
+          statusBarTranslucent
+          onRequestClose={() => setMenuOpen(false)}
+        >
+          <View style={styles.drawerModal}>
             <Pressable
               style={styles.drawerBackdrop}
               onPress={() => setMenuOpen(false)}
@@ -246,7 +255,7 @@ export default function AdminShell({ children }) {
               />
             </SafeAreaView>
           </View>
-        )}
+        </Modal>
 
         {logoutDialog}
       </View>
@@ -395,18 +404,21 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 0.8,
   },
-  drawerLayer: {
-    ...StyleSheet.absoluteFillObject,
+  drawerModal: {
+    flex: 1,
     flexDirection: 'row',
-    zIndex: 20,
+    backgroundColor: 'transparent',
   },
   drawer: {
     backgroundColor: ADMIN.sidebar,
     width: 272,
     maxWidth: '82%',
+    zIndex: 2,
+    elevation: 2,
   },
   drawerBackdrop: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.55)',
+    zIndex: 1,
   },
 });

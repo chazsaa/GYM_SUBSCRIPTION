@@ -21,7 +21,7 @@ const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
 
 // GymFit payment method -> PayMongo payment method type
-const METHOD_TYPES: Record<string, string> = { gcash: 'gcash', maya: 'paymaya', card: 'card' };
+const METHOD_TYPES: Record<string, string> = { gcash: 'gcash', maya: 'paymaya' };
 const KIND_LABELS: Record<string, string> = { new: 'New membership', renewal: 'Renewal', upgrade: 'Upgrade' };
 
 Deno.serve(async (req) => {
