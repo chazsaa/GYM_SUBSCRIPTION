@@ -3,8 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { FontAwesome } from '@expo/vector-icons';
 import { Eye, EyeOff } from 'lucide-react-native';
-import Screen from './Screen';
-import Logo from './Logo';
+import AuthScreen from './AuthScreen';
 import FormInput from './FormInput';
 import PrimaryButton from './PrimaryButton';
 import { useAuth } from '../context/AuthContext';
@@ -61,13 +60,10 @@ const LoginScreen = () => {
 
 
   return (
-    <Screen>
-      {/* Logo / App Name */}
-      <Logo />
-
-      {/* Title */}
-      <Text style={styles.welcomeTitle}>Welcome Back!</Text>
-      <Text style={styles.subtitle}>Log in to see your membership plans.</Text>
+    <AuthScreen
+      title="Welcome Back!"
+      subtitle="Log in to see your membership plans."
+    >
 
       {/* Email Field */}
       <FormInput
@@ -173,25 +169,11 @@ const LoginScreen = () => {
         </TouchableOpacity>
       </View>
 
-    </Screen>
+    </AuthScreen>
   );
 };
 
 const styles = StyleSheet.create({
-  welcomeTitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: COLORS.text,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: COLORS.textMuted,
-    textAlign: 'center',
-    marginTop: 6,
-    marginBottom: 36,
-  },
   forgotPasswordContainer: {
     alignSelf: 'flex-end',
     marginBottom: 24,

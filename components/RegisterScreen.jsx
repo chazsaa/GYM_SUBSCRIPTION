@@ -5,9 +5,8 @@ import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { COLORS } from '../theme/colors';
 import FormInput from './FormInput';
-import Logo from './Logo';
 import PrimaryButton from './PrimaryButton';
-import Screen from './Screen';
+import AuthScreen from './AuthScreen';
 
 const RegisterScreen = () => {
   const router = useRouter();
@@ -100,40 +99,27 @@ const RegisterScreen = () => {
 
   if (done) {
     return (
-      <Screen>
-        <Logo />
-
-        <Text style={styles.welcomeTitle}>
-          Registration Complete
-        </Text>
-
-        <Text style={styles.subtitle}>
-          {done.needsConfirmation
+      <AuthScreen
+        title="Registration Complete"
+        subtitle={
+          done.needsConfirmation
             ? 'Your account has been created. Check your email for the confirmation link, then log in.'
-            : 'Your account has been created. Log in with your email and password to continue.'}
-        </Text>
-
+            : 'Your account has been created. Log in with your email and password to continue.'
+        }
+      >
         <PrimaryButton
           label="GO TO LOGIN"
           onPress={handleBackToLogin}
         />
-      </Screen>
+      </AuthScreen>
     );
   }
 
   return (
-    <Screen>
-      {/* Logo / App Name */}
-      <Logo />
-
-      {/* Title */}
-      <Text style={styles.welcomeTitle}>
-        Create Account
-      </Text>
-
-      <Text style={styles.subtitle}>
-        Sign up to start tracking your membership and workouts.
-      </Text>
+    <AuthScreen
+      title="Create Account"
+      subtitle="Sign up to start tracking your membership and workouts."
+    >
 
       {/* Full Name Field */}
       <FormInput
@@ -278,26 +264,11 @@ const RegisterScreen = () => {
           </Text>
         </TouchableOpacity>
       </View>
-    </Screen>
+    </AuthScreen>
   );
 };
 
 const styles = StyleSheet.create({
-  welcomeTitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: COLORS.text,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: COLORS.textMuted,
-    textAlign: 'center',
-    marginTop: 6,
-    marginBottom: 32,
-    lineHeight: 20,
-  },
   errorText: {
     color: COLORS.error,
     fontSize: 12.5,

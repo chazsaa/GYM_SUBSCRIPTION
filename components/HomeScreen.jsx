@@ -4,6 +4,9 @@ import { Image } from 'expo-image';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { supabase } from '../lib/supabase';
+import { useSubscription } from '../context/SubscriptionContext';
+import Entrance from './Entrance';
 import PlanCard from './PlanCard';
 import ConfirmDialog from './ConfirmDialog';
 import { useAuth } from '../context/AuthContext';
@@ -15,7 +18,14 @@ import { BRAND } from '../constants/brand';
 // The GymFit Home tab. Only logged-in users can reach it.
 const HomeScreen = () => {
   const router = useRouter();
-  const { logout } = useAuth();
+  const { logout, user } = useAuth();
+  const [profile, setProfile] = useState(null);
+  const { status } = useSubscription();
+  useFocusEffect(useCallback(() => {
+    let active = true;
+    if (user?.id) supabase.from('profiles').select('full_name,avatar_url').eq('id', user.id).maybeSingle().then(({data,error}) => { if (active && !error) setProfile(data); });
+    return () => { active = false; };
+  }, [user?.id]));
   const { plans, refreshPlans } = usePlans();
   const { gymInfo } = useGymInfo();
 
@@ -45,10 +55,12 @@ const HomeScreen = () => {
           <View>
             {/* Header */}
             <View style={styles.topBar}>
-              <Image source={require('../assets/image/ourlogo.png')} style={styles.logo} />
+              <TouchableOpacity onPress={() => router.navigate('/profile')} accessibilityRole="button" accessibilityLabel="Open your profile">
+                {profile?.avatar_url ? <Image source={{uri:profile.avatar_url}} style={styles.logo} contentFit="cover" transition={150}/> : <MaterialCommunityIcons name="account-circle" size={48} color={COLORS.accent} style={{marginRight:12}}/>}
+              </TouchableOpacity>
               <View style={styles.brandWrap}>
-                <Text style={styles.brand}>{BRAND.name}</Text>
-                <Text style={styles.slogan}>{BRAND.slogan}</Text>
+                <Text style={styles.brand}>Welcome, {profile?.full_name || user?.name || 'Member'}</Text>
+                <Text style={styles.slogan}>{BRAND.name} · {BRAND.slogan}</Text>
               </View>
               <TouchableOpacity
                 style={styles.iconButton}
@@ -67,6 +79,11 @@ const HomeScreen = () => {
               </TouchableOpacity>
             </View>
 
+            <Entrance style={styles.membership}>
+              <Text style={styles.slogan}>YOUR MEMBERSHIP</Text>
+              <Text style={styles.sectionTitle}>{({active:'Active membership',pending:'Payment pending',expired:'Membership expired',none:'No membership yet'})[status] || 'Membership'}</Text>
+              <TouchableOpacity onPress={() => router.navigate('/current')}><Text style={{color:COLORS.accent,fontWeight:'700',marginTop:10}}>View subscription →</Text></TouchableOpacity>
+            </Entrance>
             {/* A banner is shown only when an Admin uploads one in Gym settings. */}
             {!!gymInfo.banner_url && (
               <Image source={{ uri: gymInfo.banner_url }} style={styles.bannerPhoto} contentFit="cover" transition={150} />
@@ -115,10 +132,11 @@ const HomeScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  membership: {backgroundColor:'#2A1010',borderRadius:22,padding:20,marginBottom:18,borderWidth:1,borderColor:COLORS.primary,gap:5},
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   listContent: { paddingHorizontal: 20, paddingTop: 12, paddingBottom: 24 },
   topBar: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
-  logo: { width: 42, height: 42, borderRadius: 10, marginRight: 10 },
+  logo: { width: 48, height: 48, borderRadius: 24, marginRight: 10 },
   brandWrap: { flex: 1 },
   brand: { color: COLORS.text, fontSize: 17, fontWeight: '800' },
   slogan: { color: COLORS.textMuted, fontSize: 11, marginTop: 1 },

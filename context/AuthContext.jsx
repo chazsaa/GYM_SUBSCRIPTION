@@ -266,46 +266,67 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // VERIFY RESET CODE AND UPDATE PASSWORD
-  const resetPasswordWithCode = async (
-    email,
-    code,
-    newPassword
-  ) => {
+  // STEP 1 OF 2: CHECK THE 6-DIGIT RESET CODE
+  // A correct code opens a short recovery session. While the person picks a
+  // new password, that session must NOT log them in to the app, so `quiet`
+  // stays on until updateResetPassword() or cancelPasswordReset() finishes.
+  const verifyResetCode = async (email, code) => {
     quiet.current = true;
 
     try {
-      const { error: verifyError } =
-        await supabase.auth.verifyOtp({
-          email: email.trim().toLowerCase(),
-          token: code.trim(),
-          type: 'recovery',
-        });
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: email.trim().toLowerCase(),
+        token: code.trim(),
+        type: 'recovery',
+      });
 
-      if (verifyError) {
+      if (error || !data?.session) {
+        quiet.current = false;
+
         return {
           ok: false,
-          message: friendlyMessage(verifyError),
-          field: 'code',
+          message: error
+            ? friendlyMessage(error)
+            : 'That code is wrong or has expired. Check it, or request a new code.',
         };
       }
 
-      const { error: updateError } =
-        await supabase.auth.updateUser({
-          password: newPassword,
-        });
+      return { ok: true };
+    } catch (error) {
+      quiet.current = false;
 
-      await supabase.auth.signOut();
+      return {
+        ok: false,
+        message: friendlyMessage(error),
+      };
+    }
+  };
+
+  // STEP 2 OF 2: SAVE THE NEW PASSWORD (only after verifyResetCode succeeded)
+  const updateResetPassword = async (newPassword) => {
+    try {
+      const { error: updateError } = await supabase.auth.updateUser({
+        password: newPassword,
+      });
 
       if (updateError) {
+        const text = (updateError.message || '').toLowerCase();
+        const expired = text.includes('session');
+
+        if (expired) {
+          quiet.current = false;
+        }
+
         return {
           ok: false,
-          field: 'password',
-          message:
-            friendlyMessage(updateError) +
-            ' Request a new code to try again.',
+          expired,
+          message: friendlyMessage(updateError),
         };
       }
+
+      // Finish: end the recovery session so the person logs in normally.
+      await supabase.auth.signOut();
+      quiet.current = false;
 
       return { ok: true };
     } catch (error) {
@@ -313,6 +334,15 @@ export const AuthProvider = ({ children }) => {
         ok: false,
         message: friendlyMessage(error),
       };
+    }
+  };
+
+  // Leave the reset flow (back button, different email, closing the screen).
+  const cancelPasswordReset = async () => {
+    try {
+      await supabase.auth.signOut();
+    } catch {
+      // Nothing to clean up if the session is already gone.
     } finally {
       quiet.current = false;
     }
@@ -356,7 +386,9 @@ export const AuthProvider = ({ children }) => {
     login,
     register,
     requestPasswordReset,
-    resetPasswordWithCode,
+    verifyResetCode,
+    updateResetPassword,
+    cancelPasswordReset,
     logout,
   };
 

@@ -13,6 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import Entrance from '../Entrance';
 import { ADMIN, TONES } from '../../theme/adminTheme';
 
 // ---------------------------------------------------------------------------
@@ -43,7 +44,7 @@ export function Page({ title, subtitle, actions, children }) {
       contentContainerStyle={[styles.pageContent, wide && styles.pageContentWide]}
       keyboardShouldPersistTaps="handled"
     >
-      <View style={styles.pageInner}>
+      <Entrance style={styles.pageInner}>
         <View style={[styles.pageHeader, wide && styles.pageHeaderWide]}>
           <View style={styles.pageHeaderText}>
             <Text style={styles.pageTitle} accessibilityRole="header">
@@ -54,7 +55,7 @@ export function Page({ title, subtitle, actions, children }) {
           {!!actions && <View style={styles.pageActions}>{actions}</View>}
         </View>
         {children}
-      </View>
+      </Entrance>
     </ScrollView>
   );
 }
@@ -78,10 +79,11 @@ export function Card({ title, subtitle, right, children, style, flush }) {
 
 // A row of cards that wraps on small screens.
 export function Grid({ children, min = 220 }) {
+  const { width } = useWindowDimensions();
   return (
     <View style={styles.grid}>
       {React.Children.toArray(children).map((child, index) => (
-        <View key={index} style={[styles.gridItem, { minWidth: min }]}>
+        <View key={index} style={[styles.gridItem, { minWidth: Math.min(min, Math.max(0, width - 48)) }]}>
           {child}
         </View>
       ))}
@@ -570,7 +572,7 @@ const styles = StyleSheet.create({
   pageHeader: { marginBottom: 20, gap: 12 },
   pageHeaderWide: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   pageHeaderText: { flexShrink: 1 },
-  pageTitle: { color: ADMIN.text, fontSize: 26, fontWeight: '800' },
+  pageTitle: { color: ADMIN.text, fontSize: 30, fontWeight: '900' },
   pageSubtitle: { color: ADMIN.textMuted, fontSize: 14, marginTop: 4, lineHeight: 20 },
   pageActions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
 

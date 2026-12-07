@@ -1,23 +1,33 @@
-import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Eye, EyeOff } from 'lucide-react-native';
-import Screen from './Screen';
-import Logo from './Logo';
-import FormInput from './FormInput';
-import PrimaryButton from './PrimaryButton';
+import React, { useEffect, useRef, useState } from 'react';
+import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import { COLORS } from '../theme/colors';
+import AuthScreen from './AuthScreen';
+import FormInput from './FormInput';
+import OtpInput from './OtpInput';
+import PrimaryButton from './PrimaryButton';
+
+const CODE_LENGTH = 6;
+const RESEND_SECONDS = 60;
 
 const isValidEmail = (value) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 
-// Three steps on one screen:
-//   email -> the member enters their email and we send a 6-digit code
-//   code  -> they type the code and choose a new password
-//   done  -> password changed, go to Login
+// Four steps on one screen:
+//   email    -> enter the email, we send a 6-digit code
+//   code     -> type the 6-digit code; it is CHECKED before going on
+//   password -> only after the code is correct: choose a new password
+//   done     -> password changed, go to Login
 const ForgotPasswordScreen = () => {
   const router = useRouter();
-  const { requestPasswordReset, resetPasswordWithCode } = useAuth();
+  const {
+    requestPasswordReset,
+    verifyResetCode,
+    updateResetPassword,
+    cancelPasswordReset,
+  } = useAuth();
+
   const [step, setStep] = useState('email');
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -28,8 +38,40 @@ const ForgotPasswordScreen = () => {
   const [errors, setErrors] = useState({});
   const [notice, setNotice] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [cooldown, setCooldown] = useState(0);
+  const [codeFocusKey, setCodeFocusKey] = useState(0);
 
-  const clearError = (field) => setErrors({ ...errors, [field]: '' });
+  // True while a verified code is waiting for a new password.
+  const recoveryActive = useRef(false);
+
+  // If the person leaves the screen after verifying but before saving the
+  // new password, close the temporary recovery session.
+  useEffect(
+    () => () => {
+      if (recoveryActive.current) {
+        cancelPasswordReset();
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  // "Send a new code" countdown.
+  useEffect(() => {
+    if (cooldown <= 0) return undefined;
+    const timer = setTimeout(() => setCooldown((value) => value - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
+
+  const clearError = (field) =>
+    setErrors((previous) => ({ ...previous, [field]: '' }));
+
+  const leaveRecovery = async () => {
+    if (recoveryActive.current) {
+      recoveryActive.current = false;
+      await cancelPasswordReset();
+    }
+  };
 
   const handleSendCode = async () => {
     if (submitting) return;
@@ -50,11 +92,13 @@ const ForgotPasswordScreen = () => {
       return;
     }
     setNotice('');
+    setCode('');
+    setCooldown(RESEND_SECONDS);
     setStep('code');
   };
 
   const handleResend = async () => {
-    if (submitting) return;
+    if (submitting || cooldown > 0) return;
     setSubmitting(true);
     const result = await requestPasswordReset(email);
     setSubmitting(false);
@@ -64,15 +108,39 @@ const ForgotPasswordScreen = () => {
     }
     setErrors({});
     setCode('');
+    setCooldown(RESEND_SECONDS);
+    setCodeFocusKey((key) => key + 1);
     setNotice('A new code was sent. Use the newest email.');
+  };
+
+  // Check the code BEFORE the new-password step.
+  const handleVerify = async () => {
+    if (submitting) return;
+    if (code.length !== CODE_LENGTH) {
+      setErrors({ code: `Enter all ${CODE_LENGTH} digits of the code.` });
+      return;
+    }
+    setErrors({});
+    setSubmitting(true);
+    const result = await verifyResetCode(email, code);
+    setSubmitting(false);
+
+    if (!result.ok) {
+      // Wrong code: show the error, clear the boxes so they can retry.
+      setErrors({ code: 'Incorrect code. Please check it and try again.' });
+      setCode('');
+      setCodeFocusKey((key) => key + 1); // reopen the keyboard for the retry
+      return;
+    }
+
+    recoveryActive.current = true;
+    setNotice('');
+    setStep('password');
   };
 
   const handleReset = async () => {
     if (submitting) return;
     const nextErrors = {};
-    if (!/^\d{6,10}$/.test(code.trim())) {
-      nextErrors.code = 'Enter the 6-digit code from your email.';
-    }
     if (!password) {
       nextErrors.password = 'Create a new password.';
     } else if (password.length < 8) {
@@ -88,13 +156,33 @@ const ForgotPasswordScreen = () => {
 
     setSubmitting(true);
     // The password is never logged.
-    const result = await resetPasswordWithCode(email, code, password);
+    const result = await updateResetPassword(password);
     setSubmitting(false);
+
     if (!result.ok) {
-      setErrors({ [result.field || 'code']: result.message });
+      if (result.expired) {
+        // The verified session timed out: start again from the email step.
+        recoveryActive.current = false;
+        setPassword('');
+        setConfirmPassword('');
+        setStep('email');
+        setErrors({ email: result.message });
+        return;
+      }
+      setErrors({ password: result.message });
       return;
     }
+
+    recoveryActive.current = false;
     setStep('done');
+  };
+
+  const handleUseDifferentEmail = async () => {
+    await leaveRecovery();
+    setStep('email');
+    setErrors({});
+    setCode('');
+    setNotice('');
   };
 
   const handleBackToLogin = () => {
@@ -118,43 +206,24 @@ const ForgotPasswordScreen = () => {
 
   if (step === 'done') {
     return (
-      <Screen>
-        <Logo />
-        <Text style={styles.welcomeTitle}>Password Updated</Text>
-        <Text style={styles.subtitle}>
-          Your password has been changed. Log in with your new password.
-        </Text>
-        <PrimaryButton label="GO TO LOGIN" onPress={() => router.replace('/login')} />
-      </Screen>
+      <AuthScreen
+        title="Password Updated"
+        subtitle="Your password has been changed. Log in with your new password."
+      >
+        <PrimaryButton
+          label="GO TO LOGIN"
+          onPress={() => router.replace('/login')}
+        />
+      </AuthScreen>
     );
   }
 
-  if (step === 'code') {
+  if (step === 'password') {
     return (
-      <Screen>
-        <Logo />
-        <Text style={styles.welcomeTitle}>Enter Your Code</Text>
-        <Text style={styles.subtitle}>
-          If an account exists for <Text style={styles.emailHighlight}>{email.trim()}</Text>, we sent
-          it a 6-digit code. Enter it below and choose a new password.
-        </Text>
-
-        <FormInput
-          label="Code from your email"
-          placeholder="123456"
-          value={code}
-          onChangeText={(value) => {
-            setCode(value.replace(/\D/g, ''));
-            clearError('code');
-          }}
-          error={errors.code}
-          keyboardType="number-pad"
-          maxLength={10}
-          autoCapitalize="none"
-          autoCorrect={false}
-          textContentType="oneTimeCode"
-        />
-
+      <AuthScreen
+        title="Create New Password"
+        subtitle="Code verified. Choose a new password for your account."
+      >
         <FormInput
           label="New Password"
           placeholder="Create a new password"
@@ -166,7 +235,9 @@ const ForgotPasswordScreen = () => {
           error={errors.password}
           secureTextEntry={!showPassword}
           autoCapitalize="none"
-          rightElement={eyeButton(showPassword, () => setShowPassword(!showPassword))}
+          rightElement={eyeButton(showPassword, () =>
+            setShowPassword(!showPassword)
+          )}
         />
 
         <FormInput
@@ -180,10 +251,10 @@ const ForgotPasswordScreen = () => {
           error={errors.confirmPassword}
           secureTextEntry={!showConfirm}
           autoCapitalize="none"
-          rightElement={eyeButton(showConfirm, () => setShowConfirm(!showConfirm))}
+          rightElement={eyeButton(showConfirm, () =>
+            setShowConfirm(!showConfirm)
+          )}
         />
-
-        {!!notice && <Text style={styles.notice}>{notice}</Text>}
 
         <PrimaryButton
           label={submitting ? 'PLEASE WAIT...' : 'RESET PASSWORD'}
@@ -192,37 +263,84 @@ const ForgotPasswordScreen = () => {
         />
 
         <View style={styles.bottomLinkContainer}>
+          <TouchableOpacity
+            onPress={handleUseDifferentEmail}
+            accessibilityRole="button"
+          >
+            <Text style={styles.bottomLinkAction}>Cancel</Text>
+          </TouchableOpacity>
+        </View>
+      </AuthScreen>
+    );
+  }
+
+  if (step === 'code') {
+    return (
+      <AuthScreen
+        title="Verification Code"
+        subtitle={
+          <>
+            We sent a {CODE_LENGTH}-digit code to{' '}
+            <Text style={styles.emailHighlight}>{email.trim()}</Text>.
+          </>
+        }
+      >
+        <OtpInput
+          value={code}
+          onChange={(value) => {
+            setCode(value);
+            clearError('code');
+          }}
+          length={CODE_LENGTH}
+          error={errors.code}
+          autoFocus
+          focusKey={codeFocusKey}
+        />
+
+        {!!notice && <Text style={styles.notice}>{notice}</Text>}
+
+        <View style={styles.buttonSpacer} />
+
+        <PrimaryButton
+          label={submitting ? 'VERIFYING...' : 'VERIFY CODE'}
+          onPress={handleVerify}
+          disabled={submitting}
+        />
+
+        <View style={styles.bottomLinkContainer}>
           <Text style={styles.bottomLinkText}>Did not get it? </Text>
-          <TouchableOpacity onPress={handleResend} accessibilityRole="button">
-            <Text style={styles.bottomLinkAction}>Send a new code</Text>
+          <TouchableOpacity
+            onPress={handleResend}
+            disabled={cooldown > 0 || submitting}
+            accessibilityRole="button"
+          >
+            <Text
+              style={[
+                styles.bottomLinkAction,
+                cooldown > 0 && styles.bottomLinkDisabled,
+              ]}
+            >
+              {cooldown > 0 ? `Send a new code (${cooldown}s)` : 'Send a new code'}
+            </Text>
           </TouchableOpacity>
         </View>
         <View style={styles.bottomLinkContainer}>
           <TouchableOpacity
-            onPress={() => {
-              setStep('email');
-              setErrors({});
-              setCode('');
-              setNotice('');
-            }}
+            onPress={handleUseDifferentEmail}
             accessibilityRole="button"
           >
             <Text style={styles.bottomLinkAction}>Use a different email</Text>
           </TouchableOpacity>
         </View>
-      </Screen>
+      </AuthScreen>
     );
   }
 
   return (
-    <Screen>
-      <Logo />
-      <Text style={styles.welcomeTitle}>Forgot Password</Text>
-      <Text style={styles.subtitle}>
-        Enter the email linked to your account and we&apos;ll send you a 6-digit code to reset your
-        password.
-      </Text>
-
+    <AuthScreen
+      title="Forgot Password"
+      subtitle={`Enter the email linked to your account and we'll send you a ${CODE_LENGTH}-digit code to reset your password.`}
+    >
       <FormInput
         label="Email Address"
         placeholder="Enter your email"
@@ -245,30 +363,18 @@ const ForgotPasswordScreen = () => {
 
       <View style={styles.bottomLinkContainer}>
         <Text style={styles.bottomLinkText}>Remembered your password? </Text>
-        <TouchableOpacity onPress={handleBackToLogin} accessibilityRole="button">
+        <TouchableOpacity
+          onPress={handleBackToLogin}
+          accessibilityRole="button"
+        >
           <Text style={styles.bottomLinkAction}>Login</Text>
         </TouchableOpacity>
       </View>
-    </Screen>
+    </AuthScreen>
   );
 };
 
 const styles = StyleSheet.create({
-  welcomeTitle: {
-    fontSize: 26,
-    fontWeight: '700',
-    color: COLORS.text,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: COLORS.textMuted,
-    textAlign: 'center',
-    marginTop: 6,
-    marginBottom: 36,
-    lineHeight: 20,
-  },
   emailHighlight: {
     color: COLORS.text,
     fontWeight: '700',
@@ -277,7 +383,10 @@ const styles = StyleSheet.create({
     color: COLORS.textMuted,
     fontSize: 13,
     textAlign: 'center',
-    marginBottom: 12,
+    marginTop: 14,
+  },
+  buttonSpacer: {
+    height: 24,
   },
   bottomLinkContainer: {
     flexDirection: 'row',
@@ -292,6 +401,9 @@ const styles = StyleSheet.create({
     color: COLORS.accent,
     fontSize: 14,
     fontWeight: '700',
+  },
+  bottomLinkDisabled: {
+    opacity: 0.5,
   },
 });
 
